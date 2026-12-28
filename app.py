@@ -3782,6 +3782,23 @@ def pw_check(pw, stored):
     master = str(S.get("MASTER_PASSWORD", "")).strip()
     return bool(pw) and ((stored and _pw_ok(pw, stored)) or (master and hmac.compare_digest(pw, master)))
 
+def _login_header(name, emoji="🚚", logo_file="logo.png"):
+    """Login page par beech mein company ka logo aur naam (logo na ho to purana title)."""
+    import base64, html as _h
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), logo_file)
+    if os.path.exists(p):
+        try:
+            b64 = base64.b64encode(open(p, "rb").read()).decode()
+            st.markdown(
+                f'<div style="text-align:center;margin:6px 0 2px"><img src="data:image/png;base64,{b64}" '
+                f'style="max-height:140px;max-width:85%;object-fit:contain"></div>'
+                f'<h2 style="text-align:center;margin:4px 0 10px">{_h.escape(str(name))}</h2>', unsafe_allow_html=True)
+            return
+        except Exception:
+            pass
+    st.title(f"{emoji} {name}")
+
+
 def login_gate():
     ss = st.session_state
     if ss.get("auth"):
@@ -3791,7 +3808,7 @@ def login_gate():
     except Exception as e:
         st.error(f"Password check nahi ho paya: {e}")
         st.stop()
-    st.title("🚚 " + (cfg("COMPANY_NAME") or "Shirdi Sai Parcel Services"))
+    _login_header((cfg("COMPANY_NAME") or "Shirdi Sai Parcel Services"), "🚚")
     if not stored:
         st.subheader("🔐 Naya password banayein")
         st.caption("Pehli baar: app ke liye password rakhein. Aage se app kholne par sirf yahi password daalna hoga.")
@@ -3851,6 +3868,20 @@ if "bill" in st.query_params:
                            use_container_width=True, type="primary")
     except Exception:
         st.error("Ye bill link sahi nahi hai ya badal diya gaya hai. Nayi QR scan karein.")
+    st.stop()
+
+# ---------- SOFTWARE_ACCESS (Secrets): "on" / "off" - poora software chalu ya band ----------
+def access_on():
+    """Secrets mein SOFTWARE_ACCESS na ho to chalu. off / false / no / 0 / band = band."""
+    v = next((v for k, v in S.items() if str(k).strip().upper() == "SOFTWARE_ACCESS"), "on")
+    return str(v).strip().lower() not in ("off", "false", "no", "0", "band", "stop", "disabled")
+
+if not access_on():
+    st.session_state["auth"] = False      # jo pehle se login hain wo bhi bahar
+    _login_header(cfg("COMPANY_NAME") or "Shirdi Sai Parcel Services")
+    st.error("🔒 Software ka access abhi band hai.")
+    st.info(str(S.get("ACCESS_MESSAGE") or "Dobara chalu karwane ke liye SSG Softech Solution se sampark karein: 9993199719"))
+    st.caption("Aapka saara data surakshit hai.")
     st.stop()
 
 login_gate()
